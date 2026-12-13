@@ -331,6 +331,101 @@
         opacity: 0.85;
       }
 
+      /* 手動補登按鈕與面板 */
+      .btn-manual-add {
+        width: 100%;
+        height: 56px;
+        border-radius: var(--radius);
+        border: 2px solid var(--accent);
+        background: var(--accent-bg);
+        color: var(--accent-text);
+        font-size: 19px;
+        font-weight: 800;
+        margin-bottom: 16px;
+        transition: 0.2s;
+      }
+      .btn-manual-add:active {
+        opacity: 0.85;
+      }
+
+      .manual-add-panel {
+        display: none;
+        background: var(--card);
+        border: 2px solid var(--accent);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      }
+      .manual-add-panel.open {
+        display: block;
+      }
+      .manual-panel-title {
+        font-size: 19px;
+        font-weight: 800;
+        color: var(--accent-text);
+        margin: 0 0 14px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid var(--border);
+      }
+      .manual-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+        font-size: 17px;
+        font-weight: 700;
+        gap: 10px;
+      }
+      .manual-date-input {
+        height: 46px;
+        border-radius: 10px;
+        border: 2px solid var(--border-strong);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 18px;
+        font-weight: 800;
+        padding: 0 12px;
+        font-family: inherit;
+      }
+      .manual-hint {
+        font-size: 14px;
+        color: var(--text-2);
+        background: var(--bg);
+        padding: 10px 12px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+        line-height: 1.5;
+        font-weight: 600;
+      }
+      .manual-actions {
+        display: flex;
+        gap: 10px;
+      }
+      .btn-manual-cancel {
+        flex: 1;
+        height: 48px;
+        border-radius: 10px;
+        border: 2px solid var(--border-strong);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 17px;
+        font-weight: 800;
+      }
+      .btn-manual-submit {
+        flex: 2;
+        height: 48px;
+        border-radius: 10px;
+        border: none;
+        background: var(--accent);
+        color: #fff;
+        font-size: 17px;
+        font-weight: 800;
+      }
+      .btn-manual-submit:active {
+        opacity: 0.85;
+      }
+
       .timer-card {
         background: var(--card);
         border: 3px solid var(--accent);
@@ -963,6 +1058,83 @@
           </div>
         </div>
 
+        <!-- 手動補登趟次入口與表單 -->
+        <button class="btn-manual-add" id="toggle-manual-add-btn">＋ 手動補登趟次</button>
+
+        <div class="manual-add-panel" id="manual-add-panel">
+          <h3 class="manual-panel-title">手動補登外送紀錄</h3>
+          <div class="manual-row">
+            <span>接單日期：</span>
+            <input type="date" id="manual-date-input" class="manual-date-input" />
+          </div>
+          <div class="manual-row">
+            <span>接單時間：</span>
+            <div class="time-inputs-group">
+              <input
+                type="number"
+                id="manual-start-h"
+                class="time-num-input"
+                min="0"
+                max="23"
+                placeholder="時"
+              />
+              <span>:</span>
+              <input
+                type="number"
+                id="manual-start-m"
+                class="time-num-input"
+                min="0"
+                max="59"
+                placeholder="分"
+              />
+            </div>
+          </div>
+          <div class="manual-row">
+            <span>送達時間：</span>
+            <div class="time-inputs-group">
+              <input
+                type="number"
+                id="manual-end-h"
+                class="time-num-input"
+                min="0"
+                max="23"
+                placeholder="時"
+              />
+              <span>:</span>
+              <input
+                type="number"
+                id="manual-end-m"
+                class="time-num-input"
+                min="0"
+                max="59"
+                placeholder="分"
+              />
+            </div>
+          </div>
+          <div class="manual-row">
+            <span>整趟實拿（選填）：</span>
+            <div class="time-inputs-group">
+              <input
+                type="number"
+                id="manual-actual-input"
+                class="actual-input"
+                style="height: 44px; font-size: 20px"
+                placeholder="—"
+              />
+              <span>元</span>
+            </div>
+          </div>
+          <div class="manual-hint">
+            💡 請填寫<b>實際接單日曆日期</b>（例如凌晨 01:20 接單請選當天日期），系統會自動依 UE
+            04:00 換日規則歸入對應營業日並重新編號。若該趟有夾單，建立後可於下方卡片點選「＋
+            追加夾單」。
+          </div>
+          <div class="manual-actions">
+            <button type="button" class="btn-manual-cancel" id="cancel-manual-btn">取消</button>
+            <button type="button" class="btn-manual-submit" id="submit-manual-btn">確認新增</button>
+          </div>
+        </div>
+
         <div class="summary" id="summary" style="display: none"></div>
         <div id="history-list"></div>
 
@@ -1022,6 +1194,18 @@
         const createTimerBtn = document.getElementById('create-timer-btn');
         const themeBtn = document.getElementById('theme-toggle-btn');
         const sortToggleBtn = document.getElementById('sort-toggle-btn');
+
+        // 手動補單 DOM 元素
+        const toggleManualAddBtn = document.getElementById('toggle-manual-add-btn');
+        const manualAddPanel = document.getElementById('manual-add-panel');
+        const manualDateInput = document.getElementById('manual-date-input');
+        const manualStartH = document.getElementById('manual-start-h');
+        const manualStartM = document.getElementById('manual-start-m');
+        const manualEndH = document.getElementById('manual-end-h');
+        const manualEndM = document.getElementById('manual-end-m');
+        const manualActualInput = document.getElementById('manual-actual-input');
+        const cancelManualBtn = document.getElementById('cancel-manual-btn');
+        const submitManualBtn = document.getElementById('submit-manual-btn');
 
         // 切換底部選單 Tab 邏輯
         const navItems = document.querySelectorAll('.bottom-nav-item');
@@ -1127,6 +1311,12 @@
         const fmtBusinessDate = (ts) => {
           const d = new Date(ts - BUSINESS_DAY_OFFSET_MS);
           return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+        };
+
+        // 取得原生 input[type="date"] 所需的 YYYY-MM-DD 格式（本地日曆日）
+        const fmtInputDate = (ts) => {
+          const d = new Date(ts);
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
         };
 
         // 根據營業基準日與時分，推算真實毫秒時間戳
@@ -1257,6 +1447,112 @@
         const saveHistory = () => localStorage.setItem(STORE_HIST, JSON.stringify(history));
         const saveActiveTimers = () =>
           localStorage.setItem(STORE_ACTIVE, JSON.stringify(activeTimers));
+
+        // 手動補登表單開關與存檔邏輯
+        const resetManualForm = () => {
+          manualDateInput.value = fmtInputDate(Date.now());
+          manualStartH.value = '';
+          manualStartM.value = '';
+          manualEndH.value = '';
+          manualEndM.value = '';
+          manualActualInput.value = '';
+        };
+
+        toggleManualAddBtn.addEventListener('click', () => {
+          const willOpen = !manualAddPanel.classList.contains('open');
+          if (willOpen) {
+            resetManualForm();
+            manualAddPanel.classList.add('open');
+          } else {
+            manualAddPanel.classList.remove('open');
+          }
+        });
+
+        cancelManualBtn.addEventListener('click', () => {
+          manualAddPanel.classList.remove('open');
+        });
+
+        submitManualBtn.addEventListener('click', () => {
+          const dateVal = manualDateInput.value; // 格式: YYYY-MM-DD
+          if (!dateVal) {
+            alert('請選擇接單日期');
+            return;
+          }
+
+          const sH = parseInt(manualStartH.value, 10);
+          const sM = parseInt(manualStartM.value, 10);
+          const eH = parseInt(manualEndH.value, 10);
+          const eM = parseInt(manualEndM.value, 10);
+
+          if (isNaN(sH) || isNaN(sM) || sH < 0 || sH > 23 || sM < 0 || sM > 59) {
+            alert('接單時間數值不正確（時 0-23，分 0-59）');
+            return;
+          }
+          if (isNaN(eH) || isNaN(eM) || eH < 0 || eH > 23 || eM < 0 || eM > 59) {
+            alert('送達時間數值不正確（時 0-23，分 0-59）');
+            return;
+          }
+
+          const [y, m, d] = dateVal.split('-').map(Number);
+          const startTs = new Date(y, m - 1, d, sH, sM, 0, 0).getTime();
+          let endTs = new Date(y, m - 1, d, eH, eM, 0, 0).getTime();
+
+          // 若送達時間小於等於接單時間，自動推算為跨午夜（隔日送達）
+          if (endTs <= startTs) {
+            endTs += ONE_DAY_MS;
+          }
+
+          const diffMins = Math.round((endTs - startTs) / 60000);
+          if (diffMins <= 0) {
+            alert('送達時間必須大於接單時間！');
+            return;
+          }
+
+          if (diffMins > 180) {
+            if (
+              !window.confirm(
+                `計算出的服務時間高達 ${diffMins} 分鐘（約 ${(diffMins / 60).toFixed(1)} 小時），確定時間沒有輸入錯誤嗎？`
+              )
+            ) {
+              return;
+            }
+          }
+
+          const actualRaw = manualActualInput.value.trim();
+          const actualVal =
+            actualRaw === '' || isNaN(parseFloat(actualRaw))
+              ? null
+              : Math.round(parseFloat(actualRaw));
+
+          const g = computeGuarantee(Math.floor((endTs - startTs) / 1000));
+
+          const newItem = {
+            id: `h${startTs}_${Math.random().toString(36).slice(2, 7)}`,
+            label: '',
+            startTs,
+            endTs,
+            orders: [
+              {
+                orderNum: 1,
+                startTs,
+                endTs,
+                mins: g.mins,
+                guaranteed: g.amt,
+              },
+            ],
+            mins: g.mins,
+            guaranteed: g.amt,
+            actual: actualVal,
+          };
+
+          recalculateTrip(newItem);
+          history.unshift(newItem);
+          updateHistoryLabels();
+          saveHistory();
+          renderHistory();
+
+          manualAddPanel.classList.remove('open');
+        });
 
         const checkTimerLimit = () => {
           createTimerBtn.style.display = activeTimers.length >= MAX_TIMERS ? 'none' : 'block';
@@ -1677,7 +1973,7 @@
             summaryEl.style.display = 'none';
             clearAllWrap.style.display = 'none';
             historyListEl.innerHTML =
-              '<div class="empty">還沒有紀錄，切換至「跑單計時」開啟新接單</div>';
+              '<div class="empty">還沒有紀錄，切換至「跑單計時」開啟新接單，或點擊上方「＋ 手動補登趟次」</div>';
             return;
           }
 
