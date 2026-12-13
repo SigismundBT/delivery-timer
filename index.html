@@ -1001,6 +1001,9 @@
         const STORE_THEME = 'delivery-tracker:theme';
         const STORE_TAB = 'delivery-tracker:currentTab';
 
+        const BUSINESS_DAY_OFFSET_MS = 4 * 60 * 60 * 1000; // UE 營業日換日基準：凌晨 04:00
+        const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
         let wage = 196;
         const MAX_TIMERS = 4;
 
@@ -1120,9 +1123,20 @@
           return `${pad(m)}:${pad(s)}`;
         };
 
-        const fmtDate = (ts) => {
-          const d = new Date(ts);
+        // 取得 UE 營業日字串 (YYYY/MM/DD)，00:00 ~ 03:59 自動歸屬於前一日
+        const fmtBusinessDate = (ts) => {
+          const d = new Date(ts - BUSINESS_DAY_OFFSET_MS);
           return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+        };
+
+        // 根據營業基準日與時分，推算真實毫秒時間戳
+        const resolveTimestampFromBusinessDate = (businessDateStr, hour, minute) => {
+          const [y, m, d] = businessDateStr.split('/').map(Number);
+          const baseDate = new Date(y, m - 1, d, hour, minute, 0, 0);
+          if (hour < 4) {
+            return baseDate.getTime() + ONE_DAY_MS;
+          }
+          return baseDate.getTime();
         };
 
         const fmtTime = (ts) => {
@@ -1147,7 +1161,7 @@
         };
 
         const checkDailyReset = () => {
-          const todayStr = fmtDate(Date.now());
+          const todayStr = fmtBusinessDate(Date.now());
           const lastActiveDate = localStorage.getItem(STORE_LAST_DATE);
 
           if (lastActiveDate !== todayStr) {
@@ -1181,10 +1195,10 @@
         };
 
         const updateHistoryLabels = () => {
-          const dateKeys = [...new Set(history.map((h) => fmtDate(h.startTs)))];
+          const dateKeys = [...new Set(history.map((h) => fmtBusinessDate(h.startTs)))];
 
           dateKeys.forEach((dateStr) => {
-            const items = history.filter((h) => fmtDate(h.startTs) === dateStr);
+            const items = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
             items.sort((a, b) => a.startTs - b.startTs);
 
             items.forEach((item, index) => {
@@ -1406,23 +1420,22 @@
 
         const deleteDateHistory = (dateStr) => {
           if (!window.confirm(`確定要清空 ${dateStr} 的所有紀錄嗎？`)) return;
-          history = history.filter((h) => fmtDate(h.startTs) !== dateStr);
+          history = history.filter((h) => fmtBusinessDate(h.startTs) !== dateStr);
           saveHistory();
           renderHistory();
         };
 
         const exportDateCsv = (dateStr) => {
-          const itemsForDate = history.filter((h) => fmtDate(h.startTs) === dateStr);
+          const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
           if (itemsForDate.length === 0) {
             alert('此日無資料可匯出');
             return;
           }
           itemsForDate.sort((a, b) => a.startTs - b.startTs);
 
-          // 表頭包含總耗時與整趟總保障，並將時間欄位展開
           let rows = [
             [
-              '日期',
+              '營業日期',
               '趟次編號',
               '總單數',
               '本趟開始時間',
@@ -1440,7 +1453,6 @@
             const tripNum = `趟次 #${index + 1}`;
             const totalOrders = `${h.orders.length}單`;
 
-            // 各單結束時間提取（ISO 格式 YYYY-MM-DD HH:mm:ss）
             const end1 = h.orders && h.orders[0] ? fmtIsoTime(h.orders[0].endTs) : '';
             const end2 = h.orders && h.orders[1] ? fmtIsoTime(h.orders[1].endTs) : '';
             const end3 = h.orders && h.orders[2] ? fmtIsoTime(h.orders[2].endTs) : '';
@@ -1452,14 +1464,14 @@
               dateStr,
               tripNum,
               totalOrders,
-              fmtIsoTime(h.startTs), // 本趟開始時間
+              fmtIsoTime(h.startTs),
               end1,
               end2,
               end3,
               end4,
-              h.mins, // 總耗時(分)
-              h.guaranteed, // 整趟總保障(元)
-              actualVal, // 整趟實拿(元)
+              h.mins,
+              h.guaranteed,
+              actualVal,
             ]);
           });
 
@@ -1467,7 +1479,6 @@
             .map((e) => e.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(','))
             .join('\r\n');
 
-          // 加上 '\uFEFF' BOM 標記，讓其他人用 Excel 雙擊開啟時能正常顯示繁體中文不亂碼
           const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
           const url = URL.createObjectURL(blob);
 
@@ -1481,7 +1492,7 @@
         };
 
         const exportNotionCsv = (dateStr) => {
-          const itemsForDate = history.filter((h) => fmtDate(h.startTs) === dateStr);
+          const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
           if (itemsForDate.length === 0) {
             alert('此日無資料可匯出');
             return;
@@ -1502,7 +1513,7 @@
             ],
           ];
 
-          itemsForDate.forEach((h, index) => {
+          itemsForDate.forEach((h) => {
             const end1 = h.orders && h.orders[0] ? fmtIsoTime(h.orders[0].endTs) : '';
             const end2 = h.orders && h.orders[1] ? fmtIsoTime(h.orders[1].endTs) : '';
             const end3 = h.orders && h.orders[2] ? fmtIsoTime(h.orders[2].endTs) : '';
@@ -1690,10 +1701,10 @@
 
           historyListEl.innerHTML = '';
 
-          const dateKeys = [...new Set(history.map((h) => fmtDate(h.startTs)))];
+          const dateKeys = [...new Set(history.map((h) => fmtBusinessDate(h.startTs)))];
 
           dateKeys.forEach((dateStr) => {
-            const itemsForDate = history.filter((h) => fmtDate(h.startTs) === dateStr);
+            const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
 
             let dateTotalGuaranteed = 0;
             let dateTotalActual = 0;
@@ -1719,7 +1730,7 @@
             const headerEl = document.createElement('div');
             headerEl.className = 'date-header';
             headerEl.innerHTML = `
-        <span class="d-title">${dateStr}</span>
+        <span class="d-title">${dateStr} <span style="font-size:14px; font-weight:600; color:var(--text-3);">(04:00 換日)</span></span>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <button class="btn-export-notion-csv" data-date="${dateStr}" style="background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent); border-radius:8px; padding:6px 12px; font-size:15px; font-weight:750; cursor:pointer;">📥 匯出 Notion CSV</button>
           <button class="btn-export-csv" data-date="${dateStr}" style="background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent); border-radius:8px; padding:6px 12px; font-size:15px; font-weight:750; cursor:pointer;">📥 匯出標準 CSV</button>
@@ -1901,16 +1912,19 @@
                     const endH = parseInt(editBox.querySelector('.edit-end-h').value, 10);
                     const endM = parseInt(editBox.querySelector('.edit-end-m').value, 10);
 
-                    if (isNaN(endH) || isNaN(endM)) {
-                      alert('請完整填寫時間數字');
+                    if (
+                      isNaN(endH) ||
+                      isNaN(endM) ||
+                      endH < 0 ||
+                      endH > 23 ||
+                      endM < 0 ||
+                      endM > 59
+                    ) {
+                      alert('結束時間數值超出範圍（時 0-23，分 0-59）');
                       return;
                     }
 
-                    if (endH < 0 || endH > 23 || endM < 0 || endM > 59) {
-                      alert('時間數值超出範圍（時 0-23，分 0-59）');
-                      return;
-                    }
-
+                    const businessDateStr = fmtBusinessDate(item.startTs);
                     let newStartTs = item.startTs;
 
                     if (isFirstOrder) {
@@ -1925,32 +1939,39 @@
                         startM < 0 ||
                         startM > 59
                       ) {
-                        alert('開始時間數值不正確');
+                        alert('開始時間數值超出範圍（時 0-23，分 0-59）');
                         return;
                       }
 
-                      const baseStartDate = new Date(item.startTs);
-                      newStartTs = new Date(
-                        baseStartDate.getFullYear(),
-                        baseStartDate.getMonth(),
-                        baseStartDate.getDate(),
+                      newStartTs = resolveTimestampFromBusinessDate(
+                        businessDateStr,
                         startH,
                         startM
-                      ).getTime();
+                      );
                     }
 
-                    const baseEndDate = new Date(ord.endTs);
-                    const newEndTs = new Date(
-                      baseEndDate.getFullYear(),
-                      baseEndDate.getMonth(),
-                      baseEndDate.getDate(),
-                      endH,
-                      endM
-                    ).getTime();
+                    let newEndTs = resolveTimestampFromBusinessDate(businessDateStr, endH, endM);
+
+                    // 處理跨過清晨 04:00 換日線的極端單（00:00~03:59 接單，04:00 後送達）
+                    const startHourActual = new Date(newStartTs).getHours();
+                    if (startHourActual < 4 && endH >= 4) {
+                      newEndTs += ONE_DAY_MS;
+                    }
 
                     if (newEndTs <= newStartTs) {
                       alert('結束時間必須大於開始時間！');
                       return;
+                    }
+
+                    const diffMins = Math.round((newEndTs - newStartTs) / 60000);
+                    if (diffMins > 180) {
+                      if (
+                        !window.confirm(
+                          `計算出的服務時間高達 ${diffMins} 分鐘（約 ${(diffMins / 60).toFixed(1)} 小時），確定時間沒有輸入錯誤嗎？`
+                        )
+                      ) {
+                        return;
+                      }
                     }
 
                     if (isFirstOrder) {
