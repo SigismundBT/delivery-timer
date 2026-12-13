@@ -508,21 +508,6 @@
         font-family: inherit;
         cursor: pointer;
       }
-      .btn-filter-all {
-        height: 44px;
-        padding: 0 14px;
-        border-radius: 10px;
-        border: 2px solid var(--accent);
-        background: var(--accent-bg);
-        color: var(--accent-text);
-        font-size: 15px;
-        font-weight: 800;
-        white-space: nowrap;
-      }
-      .btn-filter-all:active {
-        opacity: 0.85;
-      }
-
       .timer-card {
         background: var(--card);
         border: 3px solid var(--accent);
@@ -1289,14 +1274,6 @@
           <span class="date-filter-label">📅 檢視日期：</span>
           <div class="date-filter-controls">
             <select id="date-filter-select" class="date-filter-select"></select>
-            <button
-              type="button"
-              class="btn-filter-all"
-              id="reset-date-filter-btn"
-              style="display: none"
-            >
-              看全部
-            </button>
           </div>
         </div>
 
@@ -1353,7 +1330,6 @@
         const exportAllBar = document.getElementById('export-all-bar');
         const dateFilterBar = document.getElementById('date-filter-bar');
         const dateFilterSelect = document.getElementById('date-filter-select');
-        const resetDateFilterBtn = document.getElementById('reset-date-filter-btn');
         const settingsPanel = document.getElementById('settings-panel');
         const wageInput = document.getElementById('wage-input');
         const clearAllBtn = document.getElementById('clear-all-btn');
@@ -1435,11 +1411,6 @@
         // 日期篩選事件綁定
         dateFilterSelect.addEventListener('change', (ev) => {
           selectedDateFilter = ev.target.value;
-          renderHistory();
-        });
-
-        resetDateFilterBtn.addEventListener('click', () => {
-          selectedDateFilter = 'ALL';
           renderHistory();
         });
 
@@ -2229,7 +2200,6 @@
             }),
           ].join('');
           dateFilterSelect.innerHTML = optionsHtml;
-          resetDateFilterBtn.style.display = selectedDateFilter === 'ALL' ? 'none' : 'inline-block';
 
           // 決定要顯示的日期清單與統計範圍
           const visibleDateKeys = selectedDateFilter === 'ALL' ? allDateKeys : [selectedDateFilter];
