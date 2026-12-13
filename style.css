@@ -988,18 +988,19 @@ input[type='number'] {
 }
 
 .hist-mid {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
   border-top: 2px solid var(--border);
   padding-top: 16px;
 }
 .metric-label {
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-2);
   font-weight: 800;
   line-height: 1.2;
+  white-space: nowrap;
 }
 .guarantee {
   display: flex;
@@ -1011,30 +1012,38 @@ input[type='number'] {
   color: var(--text);
   font-weight: 900;
   font-size: 24px;
-  height: 54px;
+  height: 52px;
   display: flex;
   align-items: center;
   line-height: 1;
+  white-space: nowrap;
 }
 .actual-wrap {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  min-width: 0;
 }
 .actual-input-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 17px;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 16px;
   color: var(--text-2);
   font-weight: 800;
-  height: 54px;
+  height: 52px;
+  width: 100%;
+}
+.actual-input-row span {
+  white-space: nowrap;
 }
 .actual-input {
-  width: 120px;
-  height: 54px;
-  font-size: 24px;
+  width: clamp(84px, 28vw, 120px);
+  min-width: 0;
+  height: 52px;
+  font-size: 22px;
   font-weight: 900;
   text-align: center;
 }
