@@ -1306,13 +1306,21 @@
           </div>
           <div class="hist-mid">
             <div class="guarantee">
-              整趟總保障
+              <span class="metric-label">總保障</span>
               <b>$${h.guaranteed}</b>
             </div>
             <div class="actual-wrap">
-              <span>整趟實拿</span>
-              <input type="number" class="actual-input" data-id="${h.id}" value="${actualVal}" placeholder="—">
-              <span>元</span>
+              <span class="metric-label">實拿金額</span>
+              <div class="actual-input-row">
+                <input
+                  type="number"
+                  class="actual-input"
+                  data-id="${h.id}"
+                  value="${actualVal}"
+                  placeholder="—"
+                />
+                <span>元</span>
+              </div>
             </div>
           </div>
           ${statusHtml}
