@@ -331,20 +331,38 @@
         opacity: 0.85;
       }
 
-      /* 手動補登按鈕與面板 */
+      /* 紀錄頁頂部並排操作列（手動補登 + 清空所有紀錄） */
+      .history-top-actions {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
       .btn-manual-add {
-        width: 100%;
-        height: 56px;
+        flex: 1;
+        height: 54px;
         border-radius: var(--radius);
         border: 2px solid var(--accent);
         background: var(--accent-bg);
         color: var(--accent-text);
-        font-size: 19px;
+        font-size: 17px;
         font-weight: 800;
-        margin-bottom: 16px;
         transition: 0.2s;
       }
       .btn-manual-add:active {
+        opacity: 0.85;
+      }
+      .btn-clear-all-top {
+        flex: 1;
+        height: 54px;
+        border-radius: var(--radius);
+        border: 2px solid var(--danger);
+        background: var(--danger-bg);
+        color: var(--danger);
+        font-size: 17px;
+        font-weight: 800;
+        transition: 0.2s;
+      }
+      .btn-clear-all-top:active {
         opacity: 0.85;
       }
 
@@ -1076,18 +1094,6 @@
         font-weight: 700;
       }
 
-      .btn-danger-outline {
-        width: 100%;
-        height: 60px;
-        border-radius: var(--radius);
-        border: 3px solid var(--danger);
-        background: transparent;
-        color: var(--danger);
-        font-size: 18px;
-        font-weight: 800;
-        margin-top: 36px;
-      }
-
       .footer-section {
         margin-top: 40px;
         text-align: center;
@@ -1182,8 +1188,15 @@
           </div>
         </div>
 
-        <!-- 手動補登趟次入口與表單 -->
-        <button class="btn-manual-add" id="toggle-manual-add-btn">＋ 手動補登趟次</button>
+        <!-- 並排頂部操作列：手動補登趟次 + 清空所有紀錄 -->
+        <div class="history-top-actions">
+          <button type="button" class="btn-manual-add" id="toggle-manual-add-btn">
+            ＋ 手動補登趟次
+          </button>
+          <button type="button" class="btn-clear-all-top" id="clear-all-btn" style="display: none">
+            🗑️ 清空所有紀錄
+          </button>
+        </div>
 
         <div class="manual-add-panel" id="manual-add-panel">
           <h3 class="manual-panel-title">手動補登外送紀錄</h3>
@@ -1288,10 +1301,6 @@
         </div>
 
         <div id="history-list"></div>
-
-        <div id="clear-all-wrap" style="display: none">
-          <button class="btn-danger-outline" id="clear-all-btn">清空所有紀錄</button>
-        </div>
       </div>
 
       <div class="footer-section">
@@ -1347,7 +1356,7 @@
         const resetDateFilterBtn = document.getElementById('reset-date-filter-btn');
         const settingsPanel = document.getElementById('settings-panel');
         const wageInput = document.getElementById('wage-input');
-        const clearAllWrap = document.getElementById('clear-all-wrap');
+        const clearAllBtn = document.getElementById('clear-all-btn');
         const createTimerBtn = document.getElementById('create-timer-btn');
         const themeBtn = document.getElementById('theme-toggle-btn');
         const sortToggleBtn = document.getElementById('sort-toggle-btn');
@@ -1368,7 +1377,11 @@
         const navItems = document.querySelectorAll('.bottom-nav-item');
         const tabContents = document.querySelectorAll('.tab-content');
 
-        const switchTab = (targetId) => {
+        const scrollToTop = () => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        const switchTab = (targetId, shouldScroll = false) => {
           navItems.forEach((item) => {
             if (item.getAttribute('data-target') === targetId) {
               item.classList.add('active');
@@ -1386,21 +1399,24 @@
           });
 
           localStorage.setItem(STORE_TAB, targetId);
+          if (shouldScroll) {
+            scrollToTop();
+          }
         };
 
         navItems.forEach((item) => {
           item.addEventListener('click', () => {
             const target = item.getAttribute('data-target');
-            switchTab(target);
+            switchTab(target, true);
           });
         });
 
         const initTab = () => {
           const savedTab = localStorage.getItem(STORE_TAB);
           if (savedTab && document.getElementById(savedTab)) {
-            switchTab(savedTab);
+            switchTab(savedTab, false);
           } else {
-            switchTab('tab-timer');
+            switchTab('tab-timer', false);
           }
         };
 
@@ -2189,7 +2205,7 @@
             summaryEl.style.display = 'none';
             exportAllBar.style.display = 'none';
             dateFilterBar.style.display = 'none';
-            clearAllWrap.style.display = 'none';
+            clearAllBtn.style.display = 'none';
             historyListEl.innerHTML =
               '<div class="empty">還沒有紀錄，切換至「跑單計時」開啟新接單，或點擊上方「＋ 手動補登趟次」</div>';
             return;
@@ -2203,14 +2219,13 @@
             selectedDateFilter = 'ALL';
           }
 
-          // 渲染日期篩選下拉選單
+          // 渲染日期篩選下拉選單（精簡純日期）
           dateFilterBar.style.display = 'flex';
           const optionsHtml = [
-            `<option value="ALL" ${selectedDateFilter === 'ALL' ? 'selected' : ''}>全部日期（共 ${allDateKeys.length} 天 / ${history.length} 趟）</option>`,
+            `<option value="ALL" ${selectedDateFilter === 'ALL' ? 'selected' : ''}>全部日期</option>`,
             ...allDateKeys.map((d) => {
-              const count = history.filter((h) => fmtBusinessDate(h.startTs) === d).length;
               const todayHint = d === todayBusinessDate ? ' [今日]' : '';
-              return `<option value="${d}" ${selectedDateFilter === d ? 'selected' : ''}>${d}${todayHint}（${count} 趟）</option>`;
+              return `<option value="${d}" ${selectedDateFilter === d ? 'selected' : ''}>${d}${todayHint}</option>`;
             }),
           ].join('');
           dateFilterSelect.innerHTML = optionsHtml;
@@ -2235,7 +2250,7 @@
 
           summaryEl.style.display = 'flex';
           exportAllBar.style.display = 'flex';
-          clearAllWrap.style.display = 'block';
+          clearAllBtn.style.display = 'block';
           const scopePrefix = selectedDateFilter === 'ALL' ? '累計' : '當日';
           summaryEl.innerHTML = `
       <div class="card"><div class="num">${scopedHistory.length}</div><div class="lbl">${scopePrefix}趟數</div></div>
@@ -2286,7 +2301,7 @@
 
             const collapseBadgeHtml = isSingleDateMode
               ? ''
-              : `<span class="collapse-indicator">${isExpanded ? '▴ 收合明細' : `▾ 展開明細 (${itemsForDate.length} 趟)`}</span>`;
+              : `<span class="collapse-indicator">${isExpanded ? '▴ 收合明細' : '▾ 展開明細'}</span>`;
 
             headerEl.innerHTML = `
         <div class="date-title-group">
@@ -2592,7 +2607,7 @@
         };
 
         createTimerBtn.addEventListener('click', createTimer);
-        clearAllWrap.querySelector('#clear-all-btn').addEventListener('click', clearAllHistory);
+        clearAllBtn.addEventListener('click', clearAllHistory);
         document.getElementById('settings-btn').addEventListener('click', () => {
           settingsPanel.classList.toggle('open');
         });
