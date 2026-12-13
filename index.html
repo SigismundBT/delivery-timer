@@ -430,7 +430,7 @@
       .export-all-bar {
         display: flex;
         gap: 10px;
-        margin-bottom: 18px;
+        margin-bottom: 16px;
       }
       .btn-export-all {
         flex: 1;
@@ -449,6 +449,60 @@
       }
       .btn-export-all:active {
         background: var(--accent-bg);
+      }
+
+      /* 日期篩選切換工具列 */
+      .date-filter-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: var(--card);
+        border: 2px solid var(--border-strong);
+        border-radius: 14px;
+        padding: 12px 14px;
+        margin-bottom: 18px;
+      }
+      .date-filter-label {
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--text-2);
+        white-space: nowrap;
+      }
+      .date-filter-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        justify-content: flex-end;
+      }
+      .date-filter-select {
+        flex: 1;
+        max-width: 240px;
+        height: 44px;
+        border-radius: 10px;
+        border: 2px solid var(--accent);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 16px;
+        font-weight: 800;
+        padding: 0 10px;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .btn-filter-all {
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: 2px solid var(--accent);
+        background: var(--accent-bg);
+        color: var(--accent-text);
+        font-size: 15px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .btn-filter-all:active {
+        opacity: 0.85;
       }
 
       .timer-card {
@@ -654,22 +708,54 @@
       }
 
       .date-section {
-        margin-bottom: 32px;
+        margin-bottom: 26px;
       }
       .date-header {
         display: flex;
         justify-content: space-between;
-        align-items: flex-end;
-        margin: 20px 0 12px 4px;
-        padding-bottom: 10px;
-        border-bottom: 3px solid var(--border-strong);
+        align-items: center;
+        margin: 12px 0 12px;
+        padding: 12px 14px;
+        background: var(--card);
+        border: 2px solid var(--border-strong);
+        border-radius: 14px;
         flex-wrap: wrap;
         gap: 10px;
+        user-select: none;
+      }
+      .date-header.collapsible {
+        cursor: pointer;
+      }
+      .date-header.collapsible:active {
+        opacity: 0.85;
+      }
+      .date-title-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
       }
       .date-header .d-title {
-        font-size: 22px;
+        font-size: 21px;
         font-weight: 800;
         color: var(--text);
+      }
+      .badge-today {
+        font-size: 13px;
+        font-weight: 800;
+        background: var(--accent-bg);
+        color: var(--accent-text);
+        padding: 3px 8px;
+        border-radius: 8px;
+      }
+      .collapse-indicator {
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--accent);
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        padding: 3px 10px;
+        border-radius: 8px;
       }
 
       .date-summary-box {
@@ -677,10 +763,23 @@
         border: 2px solid var(--border);
         border-radius: 12px;
         padding: 16px 18px;
-        margin-bottom: 16px;
+        margin-bottom: 14px;
         display: flex;
         flex-direction: column;
         font-weight: 700;
+      }
+      .date-summary-box.clickable {
+        cursor: pointer;
+      }
+      .date-summary-box.clickable:active {
+        border-color: var(--accent);
+      }
+
+      .date-items-container {
+        display: block;
+      }
+      .date-items-container.collapsed {
+        display: none;
       }
 
       .hist-item {
@@ -1172,6 +1271,22 @@
           </button>
         </div>
 
+        <!-- 日期篩選切換工具列 -->
+        <div class="date-filter-bar" id="date-filter-bar" style="display: none">
+          <span class="date-filter-label">📅 檢視日期：</span>
+          <div class="date-filter-controls">
+            <select id="date-filter-select" class="date-filter-select"></select>
+            <button
+              type="button"
+              class="btn-filter-all"
+              id="reset-date-filter-btn"
+              style="display: none"
+            >
+              看全部
+            </button>
+          </div>
+        </div>
+
         <div id="history-list"></div>
 
         <div id="clear-all-wrap" style="display: none">
@@ -1219,12 +1334,17 @@
         let timerCounter = 0;
         let history = [];
         let sortOrder = 'desc';
+        let selectedDateFilter = 'ALL'; // 'ALL' 或 'YYYY/MM/DD'
+        const expandedDatesState = new Map(); // 紀錄使用者手動展開/收合的日期狀態
         let tickHandle = null;
 
         const timersContainer = document.getElementById('timers-container');
         const historyListEl = document.getElementById('history-list');
         const summaryEl = document.getElementById('summary');
         const exportAllBar = document.getElementById('export-all-bar');
+        const dateFilterBar = document.getElementById('date-filter-bar');
+        const dateFilterSelect = document.getElementById('date-filter-select');
+        const resetDateFilterBtn = document.getElementById('reset-date-filter-btn');
         const settingsPanel = document.getElementById('settings-panel');
         const wageInput = document.getElementById('wage-input');
         const clearAllWrap = document.getElementById('clear-all-wrap');
@@ -1293,6 +1413,17 @@
           sortOrder = sortOrder === 'desc' ? 'asc' : 'desc';
           updateSortBtnText();
           updateHistoryLabels();
+          renderHistory();
+        });
+
+        // 日期篩選事件綁定
+        dateFilterSelect.addEventListener('change', (ev) => {
+          selectedDateFilter = ev.target.value;
+          renderHistory();
+        });
+
+        resetDateFilterBtn.addEventListener('click', () => {
+          selectedDateFilter = 'ALL';
           renderHistory();
         });
 
@@ -1586,6 +1717,14 @@
           history.unshift(newItem);
           updateHistoryLabels();
           saveHistory();
+
+          // 若補登的是其他日期，自動切換篩選或展開該日，方便立即檢視或追加夾單
+          const addedBusinessDate = fmtBusinessDate(startTs);
+          expandedDatesState.set(addedBusinessDate, true);
+          if (selectedDateFilter !== 'ALL' && selectedDateFilter !== addedBusinessDate) {
+            selectedDateFilter = addedBusinessDate;
+          }
+
           renderHistory();
 
           manualAddPanel.classList.remove('open');
@@ -1754,6 +1893,10 @@
         const deleteDateHistory = (dateStr) => {
           if (!window.confirm(`確定要清空 ${dateStr} 的所有紀錄嗎？`)) return;
           history = history.filter((h) => fmtBusinessDate(h.startTs) !== dateStr);
+          expandedDatesState.delete(dateStr);
+          if (selectedDateFilter === dateStr) {
+            selectedDateFilter = 'ALL';
+          }
           saveHistory();
           renderHistory();
         };
@@ -1920,6 +2063,8 @@
         const clearAllHistory = () => {
           if (!window.confirm('確定要清空所有的「歷史紀錄」嗎？\n請確認資料已抄錄完成！')) return;
           history = [];
+          expandedDatesState.clear();
+          selectedDateFilter = 'ALL';
           saveHistory();
           renderHistory();
         };
@@ -2043,16 +2188,45 @@
           if (history.length === 0) {
             summaryEl.style.display = 'none';
             exportAllBar.style.display = 'none';
+            dateFilterBar.style.display = 'none';
             clearAllWrap.style.display = 'none';
             historyListEl.innerHTML =
               '<div class="empty">還沒有紀錄，切換至「跑單計時」開啟新接單，或點擊上方「＋ 手動補登趟次」</div>';
             return;
           }
 
+          const todayBusinessDate = fmtBusinessDate(Date.now());
+          const allDateKeys = [...new Set(history.map((h) => fmtBusinessDate(h.startTs)))];
+
+          // 若目前選中的特定日期已無資料，自動切回 ALL
+          if (selectedDateFilter !== 'ALL' && !allDateKeys.includes(selectedDateFilter)) {
+            selectedDateFilter = 'ALL';
+          }
+
+          // 渲染日期篩選下拉選單
+          dateFilterBar.style.display = 'flex';
+          const optionsHtml = [
+            `<option value="ALL" ${selectedDateFilter === 'ALL' ? 'selected' : ''}>全部日期（共 ${allDateKeys.length} 天 / ${history.length} 趟）</option>`,
+            ...allDateKeys.map((d) => {
+              const count = history.filter((h) => fmtBusinessDate(h.startTs) === d).length;
+              const todayHint = d === todayBusinessDate ? ' [今日]' : '';
+              return `<option value="${d}" ${selectedDateFilter === d ? 'selected' : ''}>${d}${todayHint}（${count} 趟）</option>`;
+            }),
+          ].join('');
+          dateFilterSelect.innerHTML = optionsHtml;
+          resetDateFilterBtn.style.display = selectedDateFilter === 'ALL' ? 'none' : 'inline-block';
+
+          // 決定要顯示的日期清單與統計範圍
+          const visibleDateKeys = selectedDateFilter === 'ALL' ? allDateKeys : [selectedDateFilter];
+          const scopedHistory =
+            selectedDateFilter === 'ALL'
+              ? history
+              : history.filter((h) => fmtBusinessDate(h.startTs) === selectedDateFilter);
+
           let shortfallCount = 0;
           let shortfallSum = 0;
 
-          history.forEach((h) => {
+          scopedHistory.forEach((h) => {
             if (h.actual !== null && h.actual < h.guaranteed) {
               shortfallCount += 1;
               shortfallSum += h.guaranteed - h.actual;
@@ -2062,18 +2236,29 @@
           summaryEl.style.display = 'flex';
           exportAllBar.style.display = 'flex';
           clearAllWrap.style.display = 'block';
+          const scopePrefix = selectedDateFilter === 'ALL' ? '累計' : '當日';
           summaryEl.innerHTML = `
-      <div class="card"><div class="num">${history.length}</div><div class="lbl">累計趟數</div></div>
+      <div class="card"><div class="num">${scopedHistory.length}</div><div class="lbl">${scopePrefix}趟數</div></div>
       <div class="card"><div class="num" style="${shortfallCount > 0 ? 'color:var(--danger)' : ''}">${shortfallCount}</div><div class="lbl">需補貼趟數</div></div>
-      <div class="card"><div class="num" style="${shortfallSum > 0 ? 'color:var(--danger)' : ''}">${shortfallSum}</div><div class="lbl">平台總共應補 (元)</div></div>
+      <div class="card"><div class="num" style="${shortfallSum > 0 ? 'color:var(--danger)' : ''}">${shortfallSum}</div><div class="lbl">平台${selectedDateFilter === 'ALL' ? '總共' : '當日'}應補 (元)</div></div>
     `;
 
           historyListEl.innerHTML = '';
 
-          const dateKeys = [...new Set(history.map((h) => fmtBusinessDate(h.startTs)))];
-
-          dateKeys.forEach((dateStr) => {
+          visibleDateKeys.forEach((dateStr) => {
             const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
+            const isToday = dateStr === todayBusinessDate;
+            const isSingleDateMode = selectedDateFilter !== 'ALL';
+
+            // 決定是否展開：單一日期檢視強制展開；全部檢視下，若未手動切換過則「今日展開、其他日摺疊」
+            let isExpanded;
+            if (isSingleDateMode) {
+              isExpanded = true;
+            } else if (expandedDatesState.has(dateStr)) {
+              isExpanded = expandedDatesState.get(dateStr);
+            } else {
+              isExpanded = isToday;
+            }
 
             let dateTotalGuaranteed = 0;
             let dateTotalActual = 0;
@@ -2097,9 +2282,19 @@
             dateSection.className = 'date-section';
 
             const headerEl = document.createElement('div');
-            headerEl.className = 'date-header';
+            headerEl.className = `date-header ${isSingleDateMode ? '' : 'collapsible'}`;
+
+            const collapseBadgeHtml = isSingleDateMode
+              ? ''
+              : `<span class="collapse-indicator">${isExpanded ? '▴ 收合明細' : `▾ 展開明細 (${itemsForDate.length} 趟)`}</span>`;
+
             headerEl.innerHTML = `
-        <span class="d-title">${dateStr} <span style="font-size:14px; font-weight:600; color:var(--text-3);">(04:00 換日)</span></span>
+        <div class="date-title-group">
+          <span class="d-title">${dateStr}</span>
+          ${isToday ? '<span class="badge-today">今日</span>' : ''}
+          <span style="font-size:13px; font-weight:600; color:var(--text-3);">(04:00 換日)</span>
+          ${collapseBadgeHtml}
+        </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <button class="btn-export-notion-csv" data-date="${dateStr}" style="background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent); border-radius:8px; padding:6px 12px; font-size:15px; font-weight:750; cursor:pointer;">📥 匯出 Notion CSV</button>
           <button class="btn-export-csv" data-date="${dateStr}" style="background:var(--accent-bg); color:var(--accent-text); border:1px solid var(--accent); border-radius:8px; padding:6px 12px; font-size:15px; font-weight:750; cursor:pointer;">📥 匯出標準 CSV</button>
@@ -2108,23 +2303,41 @@
       `;
             dateSection.appendChild(headerEl);
 
+            const toggleExpand = () => {
+              if (isSingleDateMode) return;
+              expandedDatesState.set(dateStr, !isExpanded);
+              renderHistory();
+            };
+
+            if (!isSingleDateMode) {
+              headerEl.addEventListener('click', (ev) => {
+                // 點擊功能按鈕時不觸發摺疊切換
+                if (ev.target.closest('button')) return;
+                toggleExpand();
+              });
+            }
+
             headerEl.querySelector('.btn-del-date').addEventListener('click', (ev) => {
+              ev.stopPropagation();
               deleteDateHistory(ev.target.getAttribute('data-date'));
             });
 
             headerEl.querySelector('.btn-export-csv').addEventListener('click', (ev) => {
+              ev.stopPropagation();
               exportDateCsv(ev.target.getAttribute('data-date'));
             });
 
             headerEl.querySelector('.btn-export-notion-csv').addEventListener('click', (ev) => {
+              ev.stopPropagation();
               exportNotionCsv(ev.target.getAttribute('data-date'));
             });
 
             const dateSummaryBox = document.createElement('div');
-            dateSummaryBox.className = 'date-summary-box';
+            dateSummaryBox.className = `date-summary-box ${isSingleDateMode ? '' : 'clickable'}`;
             dateSummaryBox.innerHTML = `
-        <div style="font-size:18px; font-weight:900; color:var(--text); border-bottom: 2px solid var(--border); padding-bottom:10px; margin-bottom:12px;">
-          當日總工作時間：${dateTotalMins} 分鐘
+        <div style="font-size:18px; font-weight:900; color:var(--text); border-bottom: 2px solid var(--border); padding-bottom:10px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+          <span>當日總工作時間：${dateTotalMins} 分鐘</span>
+          <span style="font-size:15px; color:var(--text-2); font-weight:800;">共 ${itemsForDate.length} 趟</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; width:100%; font-size:16px;">
           <span style="color:var(--text-2);">總保障：<b style="color:var(--accent); font-size:19px;">$${dateTotalGuaranteed}</b></span>
@@ -2132,7 +2345,13 @@
           <span style="color:${dateTotalShortfall > 0 ? 'var(--danger)' : 'var(--text-2)'};">應補貼：<b style="font-size:19px;">$${dateTotalShortfall}</b></span>
         </div>
       `;
+            if (!isSingleDateMode) {
+              dateSummaryBox.addEventListener('click', toggleExpand);
+            }
             dateSection.appendChild(dateSummaryBox);
+
+            const itemsContainer = document.createElement('div');
+            itemsContainer.className = `date-items-container ${isExpanded ? '' : 'collapsed'}`;
 
             itemsForDate.forEach((h) => {
               const el = document.createElement('div');
@@ -2198,7 +2417,7 @@
           ${statusHtml}
         `;
 
-              dateSection.appendChild(el);
+              itemsContainer.appendChild(el);
 
               el.querySelector('.actual-input').addEventListener('change', (ev) => {
                 const id = ev.target.getAttribute('data-id');
@@ -2367,6 +2586,7 @@
               });
             });
 
+            dateSection.appendChild(itemsContainer);
             historyListEl.appendChild(dateSection);
           });
         };
