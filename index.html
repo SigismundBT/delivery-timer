@@ -426,6 +426,31 @@
         opacity: 0.85;
       }
 
+      /* 全部匯出工具列 */
+      .export-all-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .btn-export-all {
+        flex: 1;
+        height: 48px;
+        border-radius: 12px;
+        border: 2px solid var(--accent);
+        background: var(--card);
+        color: var(--accent-text);
+        font-size: 16px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: 0.2s;
+      }
+      .btn-export-all:active {
+        background: var(--accent-bg);
+      }
+
       .timer-card {
         background: var(--card);
         border: 3px solid var(--accent);
@@ -1136,6 +1161,17 @@
         </div>
 
         <div class="summary" id="summary" style="display: none"></div>
+
+        <!-- 整體匯出按鈕列 -->
+        <div class="export-all-bar" id="export-all-bar" style="display: none">
+          <button type="button" class="btn-export-all" id="export-all-notion-btn">
+            📥 匯出全部 Notion CSV
+          </button>
+          <button type="button" class="btn-export-all" id="export-all-standard-btn">
+            📥 匯出全部標準 CSV
+          </button>
+        </div>
+
         <div id="history-list"></div>
 
         <div id="clear-all-wrap" style="display: none">
@@ -1188,6 +1224,7 @@
         const timersContainer = document.getElementById('timers-container');
         const historyListEl = document.getElementById('history-list');
         const summaryEl = document.getElementById('summary');
+        const exportAllBar = document.getElementById('export-all-bar');
         const settingsPanel = document.getElementById('settings-panel');
         const wageInput = document.getElementById('wage-input');
         const clearAllWrap = document.getElementById('clear-all-wrap');
@@ -1721,15 +1758,12 @@
           renderHistory();
         };
 
-        const exportDateCsv = (dateStr) => {
-          const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
-          if (itemsForDate.length === 0) {
-            alert('此日無資料可匯出');
-            return;
-          }
-          itemsForDate.sort((a, b) => a.startTs - b.startTs);
+        // 共用 CSV 組裝與下載邏輯
+        const buildStandardCsvRows = (items) => {
+          const sorted = [...items].sort((a, b) => a.startTs - b.startTs);
+          const dailyCounters = {};
 
-          let rows = [
+          const rows = [
             [
               '營業日期',
               '趟次編號',
@@ -1745,8 +1779,11 @@
             ],
           ];
 
-          itemsForDate.forEach((h, index) => {
-            const tripNum = `趟次 #${index + 1}`;
+          sorted.forEach((h) => {
+            const dateStr = fmtBusinessDate(h.startTs);
+            dailyCounters[dateStr] = (dailyCounters[dateStr] || 0) + 1;
+
+            const tripNum = `趟次 #${dailyCounters[dateStr]}`;
             const totalOrders = `${h.orders.length}單`;
 
             const end1 = h.orders && h.orders[0] ? fmtIsoTime(h.orders[0].endTs) : '';
@@ -1771,31 +1808,13 @@
             ]);
           });
 
-          let csvContent = rows
-            .map((e) => e.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(','))
-            .join('\r\n');
-
-          const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
-          const url = URL.createObjectURL(blob);
-
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `外送明細_${dateStr.replace(/\//g, '-')}.csv`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          URL.revokeObjectURL(url);
+          return rows;
         };
 
-        const exportNotionCsv = (dateStr) => {
-          const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
-          if (itemsForDate.length === 0) {
-            alert('此日無資料可匯出');
-            return;
-          }
-          itemsForDate.sort((a, b) => a.startTs - b.startTs);
+        const buildNotionCsvRows = (items) => {
+          const sorted = [...items].sort((a, b) => a.startTs - b.startTs);
 
-          let rows = [
+          const rows = [
             [
               '趟次',
               '本趟開始時間',
@@ -1809,7 +1828,7 @@
             ],
           ];
 
-          itemsForDate.forEach((h) => {
+          sorted.forEach((h) => {
             const end1 = h.orders && h.orders[0] ? fmtIsoTime(h.orders[0].endTs) : '';
             const end2 = h.orders && h.orders[1] ? fmtIsoTime(h.orders[1].endTs) : '';
             const end3 = h.orders && h.orders[2] ? fmtIsoTime(h.orders[2].endTs) : '';
@@ -1830,21 +1849,73 @@
             ]);
           });
 
-          let csvContent = rows
+          return rows;
+        };
+
+        const downloadCsvFile = (rows, filename, withBom) => {
+          const csvContent = rows
             .map((e) => e.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(','))
             .join('\r\n');
 
-          const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+          const payload = withBom ? '\uFEFF' + csvContent : csvContent;
+          const blob = new Blob([payload], { type: 'text/csv;charset=utf-8;' });
           const url = URL.createObjectURL(blob);
 
           const link = document.createElement('a');
           link.href = url;
-          link.download = `Notion用外送明細_${dateStr.replace(/\//g, '-')}.csv`;
+          link.download = filename;
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
           URL.revokeObjectURL(url);
         };
+
+        const exportDateCsv = (dateStr) => {
+          const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
+          if (itemsForDate.length === 0) {
+            alert('此日無資料可匯出');
+            return;
+          }
+          const rows = buildStandardCsvRows(itemsForDate);
+          downloadCsvFile(rows, `外送明細_${dateStr.replace(/\//g, '-')}.csv`, true);
+        };
+
+        const exportNotionCsv = (dateStr) => {
+          const itemsForDate = history.filter((h) => fmtBusinessDate(h.startTs) === dateStr);
+          if (itemsForDate.length === 0) {
+            alert('此日無資料可匯出');
+            return;
+          }
+          const rows = buildNotionCsvRows(itemsForDate);
+          downloadCsvFile(rows, `Notion用外送明細_${dateStr.replace(/\//g, '-')}.csv`, false);
+        };
+
+        const exportAllStandardCsv = () => {
+          if (history.length === 0) {
+            alert('目前無任何紀錄可匯出');
+            return;
+          }
+          const todayTag = fmtInputDate(Date.now());
+          const rows = buildStandardCsvRows(history);
+          downloadCsvFile(rows, `全部外送明細_${todayTag}.csv`, true);
+        };
+
+        const exportAllNotionCsv = () => {
+          if (history.length === 0) {
+            alert('目前無任何紀錄可匯出');
+            return;
+          }
+          const todayTag = fmtInputDate(Date.now());
+          const rows = buildNotionCsvRows(history);
+          downloadCsvFile(rows, `Notion用全部外送明細_${todayTag}.csv`, false);
+        };
+
+        document
+          .getElementById('export-all-standard-btn')
+          .addEventListener('click', exportAllStandardCsv);
+        document
+          .getElementById('export-all-notion-btn')
+          .addEventListener('click', exportAllNotionCsv);
 
         const clearAllHistory = () => {
           if (!window.confirm('確定要清空所有的「歷史紀錄」嗎？\n請確認資料已抄錄完成！')) return;
@@ -1971,6 +2042,7 @@
         const renderHistory = () => {
           if (history.length === 0) {
             summaryEl.style.display = 'none';
+            exportAllBar.style.display = 'none';
             clearAllWrap.style.display = 'none';
             historyListEl.innerHTML =
               '<div class="empty">還沒有紀錄，切換至「跑單計時」開啟新接單，或點擊上方「＋ 手動補登趟次」</div>';
@@ -1988,6 +2060,7 @@
           });
 
           summaryEl.style.display = 'flex';
+          exportAllBar.style.display = 'flex';
           clearAllWrap.style.display = 'block';
           summaryEl.innerHTML = `
       <div class="card"><div class="num">${history.length}</div><div class="lbl">累計趟數</div></div>
